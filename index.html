@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>交換器 Switch 立體拆解教室</title>
+<meta name="description" content="互動式 3D 網路交換器教學：拆解內部零件、模擬 MAC 位址學習與訊框轉送、語音導覽與隨堂測驗，支援手機、平板與離線使用。">
+<meta name="theme-color" content="#0b1220">
+<meta name="color-scheme" content="dark">
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Switch 3D">
+
+<!-- 社群分享 -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="交換器 Switch 立體拆解教室">
+<meta property="og:description" content="3D 拆解交換器、模擬封包轉送、語音導覽教學">
+<meta property="og:image" content="icons/icon-512.png">
+
+<!-- 效能：預先連線 CDN、預載 Three.js -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" crossorigin>
+
+<link rel="stylesheet" href="css/style.css">
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<!-- GSAP 以 defer 載入（不阻塞畫面），Tone.js 改為開啟音效時才載入 -->
+<script defer crossorigin src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script type="module" src="js/pwa.js"></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div id="stage" aria-label="3D 交換器教室場景"></div>
+
+<!-- 載入 / 開始畫面（點擊開始可同時解鎖語音與音效） -->
+<div id="loading" role="dialog" aria-modal="true" aria-labelledby="ldTitle">
+  <div class="sp" aria-hidden="true"></div>
+  <h2 id="ldTitle">交換器 <span>Switch</span> 立體拆解教室</h2>
+  <p id="ldMsg">正在組裝 3D 交換器教室…</p>
+  <div class="go">
+    <button class="btn pri" id="bStartTour">🎬 開始語音導覽</button>
+    <button class="btn" id="bStartFree">🧭 自由探索</button>
+  </div>
+</div>
+
+<div id="brand"><h1>交換器 <span>Switch</span> 立體拆解教室</h1><p>拖曳旋轉 · 滾輪縮放 · 點擊零件與人物互動</p></div>
+
+<div id="hud" aria-live="off">
+  <span>運作模式</span><b id="hMode">SWITCH</b>
+  <span>傳送訊框</span><b id="hFrames">0</b>
+  <span>MAC 表項目</span><b id="hMac">0</b>
+  <span>ASIC 溫度</span><b id="hTemp">42°C</b>
+  <span>FPS</span><b id="hFps">--</b>
+</div>
+
+<aside id="panel" aria-label="教學面板">
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-t="role" class="on" aria-selected="true">① 角色</button>
+    <button role="tab" data-t="struct" aria-selected="false">② 結構</button>
+    <button role="tab" data-t="work" aria-selected="false">③ 原理</button>
+    <button role="tab" data-t="quiz" aria-selected="false">④ 測驗</button>
+    <button id="panelX" aria-label="收起教學面板">×</button>
+  </nav>
+
+  <div id="voiceBar">
+    <button class="btn pri" id="bReadTab" title="朗讀目前分頁">▶ 朗讀本頁</button>
+    <button class="btn" id="bStopVoice" title="停止朗讀" aria-label="停止朗讀">⏹</button>
+    <label>語速 <input type="range" id="vRate" min="0.6" max="1.6" step="0.1" value="1.05" aria-label="語音速度"></label>
+    <select id="vVoice" aria-label="選擇聲音"></select>
+    <span class="vmsg" id="vMsg" hidden>此瀏覽器不支援語音合成</span>
+  </div>
+
+  <section class="tab on" id="t-role" role="tabpanel">
+    <h2>🔀 交換器在網路中的角色</h2>
+    <p>交換器（Switch）是<b>區域網路（LAN）的交通指揮中心</b>：把電腦、印表機、伺服器、無線基地台連接在一起，並依據<b>MAC 位址</b>，把資料訊框（Frame）<b>只送到正確的連接埠</b>。</p>
+    <div class="cards">
+      <div class="card"><b>📍 OSI 第 2 層</b>資料連結層（Data Link）設備</div>
+      <div class="card"><b>🏷️ 看 MAC 位址</b>每張網卡獨一無二的 48 位元實體位址</div>
+      <div class="card"><b>⚡ 全雙工</b>每埠可同時收、送，互不干擾</div>
+      <div class="card"><b>🧠 自我學習</b>自動建立「MAC 位址表」</div>
+    </div>
+    <div class="note">🏢 <b>生活比喻：</b>交換器像大樓管理員，記住每位住戶住在幾號房；包裹到了直接送到該戶門口，而不是挨家挨戶敲門（那是集線器的做法）。</div>
+    <h3>Hub、Switch、Router 比一比</h3>
+    <div class="tbl">
+    <table class="cmp">
+      <tr><th>設備</th><th>OSI 層</th><th>依據</th><th>轉送方式</th></tr>
+      <tr><td>集線器 Hub</td><td>L1 實體層</td><td>無（只放大電訊號）</td><td>複製到所有埠</td></tr>
+      <tr class="hl"><td><b>交換器 Switch</b></td><td>L2 資料連結層</td><td>MAC 位址</td><td>只送到目的埠</td></tr>
+      <tr><td>路由器 Router</td><td>L3 網路層</td><td>IP 位址</td><td>在不同網路間選路</td></tr>
+    </table>
+    </div>
+    <p>🎮 <b>親自比較：</b>切換模式後，到場景中點學生或電腦傳送資料，觀察封包流向。</p>
+    <div class="mode" id="modeA"><button data-m="switch" class="on">交換器模式</button><button data-m="hub">集線器模式</button></div>
+    <h3>常見交換器種類</h3>
+    <div class="cards">
+      <div class="card"><b>非網管型</b>插上即用，家用/小型辦公室</div>
+      <div class="card"><b>可網管型</b>可設定 VLAN、QoS、監控流量</div>
+      <div class="card"><b>L3 交換器</b>兼具路由功能，用於校園核心</div>
+      <div class="card"><b>PoE 交換器</b>透過網路線供電給 AP、攝影機</div>
+    </div>
+    <div class="note">🔎 <b>在場景中找找看：</b>中央展示台＝24 埠交換器；左後方機櫃＝路由器（連往網際網路）；四台電腦與印表機都連到交換器的連接埠 1～5，路由器接在第 24 埠（上行埠）。</div>
+  </section>
+
+  <section class="tab" id="t-struct" role="tabpanel">
+    <h2>🧩 結構分解</h2>
+    <p>一台 24 埠 Gigabit 可網管交換器（1U 高度、19 吋機架式）。按「拆解」觀察內部，點零件看說明。</p>
+    <div class="row">
+      <button class="btn pri" id="bExplode2">🧩 拆解 / 組合</button>
+      <button class="btn" id="bXray">🩻 透視外殼</button>
+      <button class="btn" id="bLabels">🏷️ 零件標籤</button>
+      <button class="btn" id="bFocus2">🔍 聚焦交換器</button>
+    </div>
+    <div class="partgrid" id="partGrid"></div>
+    <h3>資料平面 vs 控制平面</h3>
+    <div class="cards">
+      <div class="card"><b>⚡ 資料平面</b>PHY → 交換晶片 ASIC，以硬體線速轉送每一個訊框</div>
+      <div class="card"><b>🧭 控制平面</b>管理 CPU 執行 STP、VLAN、SNMP、Web 管理介面</div>
+    </div>
+    <div class="note">💡 一個訊框的旅程：<b>RJ45 埠 → 網路變壓器 → PHY 晶片 → 交換晶片 ASIC（查 MAC 表）→ 目的埠的 PHY → RJ45 埠</b></div>
+  </section>
+
+  <section class="tab" id="t-work" role="tabpanel">
+    <h2>⚙️ 動作原理</h2>
+    <h3>乙太網路訊框 Ethernet Frame</h3>
+    <div class="frame">
+      <div style="flex:1.2;background:#94a3b8">前導碼<small>8 B</small></div>
+      <div style="flex:1.6;background:#f472b6">目的 MAC<small>6 B</small></div>
+      <div style="flex:1.6;background:#38bdf8">來源 MAC<small>6 B</small></div>
+      <div style="flex:1;background:#fbbf24">類型<small>2 B</small></div>
+      <div style="flex:3;background:#4ade80">資料 Payload<small>46–1500 B</small></div>
+      <div style="flex:1;background:#c084fc">FCS<small>4 B</small></div>
+    </div>
+    <p style="font-size:12.5px">交換器讀取「來源 MAC」來<b>學習</b>，讀取「目的 MAC」來<b>決定轉送</b>；FCS 用來檢查錯誤。</p>
+    <h3>五大動作</h3>
+    <ol class="steps" id="steps">
+      <li data-s="learn"><b>學習 Learning：</b>訊框進來時，記下「來源 MAC ↔ 進入的埠」</li>
+      <li data-s="flood"><b>泛洪 Flooding：</b>目的 MAC 查不到或為廣播，送往其他所有埠</li>
+      <li data-s="fwd"><b>轉送 Forwarding：</b>查到目的 MAC，只送往對應的那一個埠</li>
+      <li data-s="filter"><b>過濾 Filtering：</b>目的埠＝來源埠時直接丟棄，不再送出</li>
+      <li data-s="age"><b>老化 Aging：</b>紀錄久未更新就刪除（預設 300 秒，本模擬 120 秒）</li>
+    </ol>
+    <div class="sim">
+      <div class="row"><b>🧪 訊框傳送模擬器</b><span class="mode" id="modeB"><button data-m="switch" class="on">Switch</button><button data-m="hub">Hub</button></span></div>
+      <div class="row" style="margin-top:6px">
+        <label for="sSrc">來源</label><select id="sSrc"></select>
+        <label for="sDst">目的</label><select id="sDst"></select>
+        <button class="btn pri" id="bSend">📤 傳送</button>
+      </div>
+      <div class="row">
+        <button class="btn" id="bDemo">▶ 語音示範</button>
+        <button class="btn warn" id="bClear">🧹 清空 MAC 表</button>
+        <button class="btn" id="bAge">⏩ 快轉 60 秒</button>
+      </div>
+      <table id="macHtml"><thead><tr><th>MAC 位址</th><th>埠</th><th>裝置</th><th>剩餘</th></tr></thead><tbody></tbody></table>
+      <ul id="log" aria-live="polite"></ul>
+    </div>
+    <h3>三種轉送方式</h3>
+    <div class="cards">
+      <div class="card"><b>儲存轉送</b>收完整個訊框並檢查 FCS 才送出，最可靠（最常見）</div>
+      <div class="card"><b>直通 Cut-through</b>讀到目的 MAC 就立即轉送，延遲最低</div>
+      <div class="card"><b>無碎片 Fragment-free</b>收滿前 64 位元組再送，過濾碰撞碎片</div>
+      <div class="card"><b>VLAN 虛擬區網</b>把一台交換器切成多個獨立廣播網域</div>
+    </div>
+  </section>
+
+  <section class="tab" id="t-quiz" role="tabpanel">
+    <h2>📝 隨堂測驗</h2>
+    <p>完成操作後試著回答，看看掌握了多少！</p>
+    <div id="quiz"></div>
+    <div class="note" id="score">得分：0 / 0</div>
+    <button class="btn" id="bQuizReset">🔄 重新作答</button>
+  </section>
+</aside>
+
+<!-- 字幕與導覽控制（放在 #panel 之後，供平板版 CSS 選擇器使用） -->
+<div id="capWrap">
+  <div id="caption" class="hide" aria-live="polite"></div>
+  <div id="tourBar" hidden>
+    <button id="tPrev" aria-label="上一步" title="上一步">⏮</button>
+    <button id="tPlay" aria-label="暫停" title="暫停 / 繼續">⏸</button>
+    <button id="tNext" aria-label="下一步" title="下一步">⏭</button>
+    <span id="tProg">1 / 1</span>
+    <button id="tStop" aria-label="結束導覽" title="結束導覽">✕</button>
+  </div>
+</div>
+
+<div id="info" class="hide" role="region" aria-label="零件說明">
+  <button class="spk" id="infoSpk" aria-label="朗讀說明" title="朗讀說明">🔊</button>
+  <button class="x" id="infoX" aria-label="關閉說明">×</button>
+  <div id="infoBody"></div>
+</div>
+
+<div id="hint">🖱️ 左鍵拖曳旋轉 · 右鍵平移 · 滾輪縮放<br>⌨️ <kbd>T</kbd>導覽 <kbd>E</kbd>拆解 <kbd>F</kbd>聚焦 <kbd>H</kbd>全景 <kbd>Space</kbd>傳封包 <kbd>V</kbd>語音 <kbd>Esc</kbd>關閉</div>
+
+<div id="toolbar" role="toolbar" aria-label="主要功能">
+  <button id="bPanel" class="on" aria-label="教學面板"><i>📘</i>教學</button>
+  <button id="bHome" aria-label="全景視角"><i>🏠</i>全景</button>
+  <button id="bFocus" aria-label="聚焦交換器"><i>🔍</i>交換器</button>
+  <button id="bExplode" aria-label="拆解交換器"><i>🧩</i>拆解</button>
+  <button id="bTour" aria-label="語音導覽"><i>🎬</i>導覽</button>
+  <button id="bSendQuick" aria-label="隨機傳送封包"><i>📤</i>傳封包</button>
+  <button id="bVoice" aria-label="語音導讀開關"><i>🗣️</i>語音</button>
+  <button id="bSound" aria-label="音效開關"><i>🔇</i>音效</button>
+  <button id="bInstall" aria-label="安裝應用程式" hidden><i>📲</i>安裝</button>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#0b1220;color:#fff;z-index:99">本教室需要啟用 JavaScript 才能執行。</p></noscript>
+</body>
+</html>
